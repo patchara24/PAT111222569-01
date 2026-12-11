@@ -1,0 +1,172 @@
+import { KmTopic } from '../types/km';
+import { parseJsonTextSafe } from './driveAlbums';
+import { validateAppsScriptUrl } from './kmLogic';
+
+export interface DriveFileSummary {
+  id: string;
+  name: string;
+  mimeType: string;
+  webViewLink?: string;
+  thumbnailLink?: string;
+  createdTime?: string;
+}
+
+export interface AppsScriptPingResult {
+  ok: true;
+  service?: string;
+  driveFolderId: string;
+  folderName: string;
+  folderUrl: string;
+}
+
+type AppsScriptAction =
+  | 'ping'
+  | 'listDriveFiles'
+  | 'uploadDriveFile'
+  | 'deleteDriveFile'
+  | 'createKmDoc';
+
+async function callAppsScript<T>(
+  scriptUrl: string,
+  action: AppsScriptAction,
+  payload: Record<string, unknown>
+): Promise<T> {
+  const check = validateAppsScriptUrl(scriptUrl);
+  if (!check.valid) {
+    throw new Error(check.error || 'กรุณาระบุ Web App URL ของ Google Apps Script');
+  }
+
+  const res = await fetch('/api/apps-script', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      scriptUrl: check.url,
+      action,
+      payload,
+    }),
+  });
+
+  const textBody = await res.text();
+  const data = parseJsonTextSafe<T & { error?: string }>(textBody);
+  if (!data) {
+    throw new Error(
+      'ไม่สามารถเชื่อมต่อบริการ Google Apps Script ได้ (เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON กรุณาตรวจสอบ Web App URL /exec)'
+    );
+  }
+  if (!res.ok) {
+    throw new Error(data.error || 'ไม่สามารถติดต่อ Google Apps Script ได้');
+  }
+  return data;
+}
+
+export async function testAppsScriptConnection(
+  scriptUrl: string,
+  driveFolderId?: string
+): Promise<AppsScriptPingResult> {
+  return callAppsScript<AppsScriptPingResult>(scriptUrl, 'ping', {
+    driveFolderId: driveFolderId?.trim() || undefined,
+  });
+}
+
+export async function listDriveKmFiles(
+  scriptUrl: string,
+  folderId?: string
+): Promise<DriveFileSummary[]> {
+  const res = await callAppsScript<{ ok: true; files?: DriveFileSummary[] }>(
+    scriptUrl,
+    'listDriveFiles',
+    { folderId: folderId?.trim() || '' }
+  );
+  return res.files ?? [];
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('ไม่สามารถอ่านไฟล์ที่เลือกได้'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadFileToDrive(
+  scriptUrl: string,
+  file: File,
+  folderId?: string
+): Promise<DriveFileSummary> {
+  const base64Data = await fileToBase64(file);
+  const res = await callAppsScript<{ ok: true; file: DriveFileSummary }>(
+    scriptUrl,
+    'uploadDriveFile',
+    {
+      fileName: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      base64Data,
+      folderId: folderId?.trim() || '',
+    }
+  );
+  return res.file;
+}
+
+export async function deleteDriveFile(
+  scriptUrl: string,
+  fileId: string
+): Promise<void> {
+  await callAppsScript<{ ok: true }>(scriptUrl, 'deleteDriveFile', {
+    fileId: fileId.trim(),
+  });
+}
+
+export async function createKmGoogleDoc(
+  scriptUrl: string,
+  topic: KmTopic,
+  teacherName: string,
+  folderId?: string
+): Promise<{ documentId: string; documentUrl: string }> {
+  const bodyText = [
+    `${topic.domainTitle} (${topic.indicatorCode})`,
+    `หัวข้อ: ${topic.menuTitle}`,
+    `ผู้จัดทำ: ${teacherName} · โรงเรียนนครสวรรค์`,
+    `ปีการศึกษา ${topic.academicYear} · ปีงบประมาณ ${topic.fiscalYear}`,
+    '',
+    '1. คำอธิบายและวัตถุประสงค์',
+    topic.description,
+    ...topic.objectives.map((o, idx) => `   ${idx + 1}. ${o}`),
+    '',
+    '2. สรุปรายการหลักฐาน',
+    ...topic.evidenceRows.map(
+      (ev, idx) => `   ${idx + 1}. ${ev.title} (${ev.fileType}) - ${ev.status}`
+    ),
+    '',
+    '3. ผลลัพธ์ที่เกิดกับนักเรียน',
+    topic.studentOutcomes,
+    '',
+    '4. การสะท้อนผลและแนวทางพัฒนาต่อยอด',
+    `จุดเด่นและความสำเร็จ: ${topic.reflection}`,
+    ...(topic.improvementNotes
+      ? [`สิ่งที่ควรปรับปรุงพัฒนา: ${topic.improvementNotes}`]
+      : []),
+    `แนวทางพัฒนาต่อยอด: ${topic.nextSteps}`,
+  ].join('\n');
+
+  const res = await callAppsScript<{
+    ok: true;
+    documentId: string;
+    documentUrl: string;
+  }>(scriptUrl, 'createKmDoc', {
+    title: `KM_${topic.menuTitle}_${teacherName}_${topic.academicYear}`,
+    bodyText,
+    folderId: folderId?.trim() || '',
+  });
+
+  return {
+    documentId: res.documentId,
+    documentUrl: res.documentUrl,
+  };
+}

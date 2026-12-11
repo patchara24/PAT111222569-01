@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบแสดงเอกสารและภาพหลักฐาน (เลือก 1 โฟลเดอร์)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: 'Sarabun', sans-serif;
+      background-color: #f4f6f9;
+      color: #333333;
+    }
+  </style>
+</head>
+<body class="p-4 sm:p-6 min-h-screen">
+
+  <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-7">
+
+    <!-- Header & Single Folder Selector -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 mb-6 border-b-2 border-gray-100">
+      <div>
+        <h1 id="folderHeading" class="text-xl sm:text-2xl font-bold text-[#1a73e8]">
+          📁 โครงการสอน (ส22107 & ส23105)
+        </h1>
+        <p class="text-xs sm:text-sm text-gray-500 mt-0.5">
+          แสดงรายการเอกสารและภาพหลักฐานของโฟลเดอร์ที่เลือก
+        </p>
+      </div>
+
+      <!-- Dropdown เลือกหมวดหมู่โฟลเดอร์ (ค่าเริ่มต้นตั้งไว้ 1 โฟลเดอร์) -->
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="folderSelect" class="text-xs sm:text-sm font-semibold text-gray-600">เลือกโฟลเดอร์:</label>
+        <select
+          id="folderSelect"
+          onchange="onSelectFolder(this.value)"
+          class="px-3.5 py-2 text-sm font-semibold bg-[#f8f9fa] border border-gray-300 rounded-xl text-gray-800 focus:outline-none focus:border-[#1a73e8] cursor-pointer"
+        ></select>
+      </div>
+    </div>
+
+    <!-- Loading / Status Message -->
+    <div id="statusBox" class="text-center text-gray-500 py-12">
+      กำลังโหลดข้อมูล...
+    </div>
+
+    <!-- Content Wrapper: แสดงทั้งเอกสารและรูปภาพพร้อมกันในหน้าเดียว -->
+    <div id="folderContentWrapper" class="space-y-8" style="display: none;">
+
+      <!-- Section 1: ตารางรายการเอกสารของโฟลเดอร์ที่เลือก -->
+      <section>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 id="docsSectionTitle" class="text-base sm:text-lg font-bold text-[#1a73e8]">
+            📄 รายการเอกสาร
+          </h2>
+          <a
+            id="openDocDriveBtn"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#e8f0fe] text-[#1a73e8] hover:bg-[#d2e3fc] transition"
+          >
+            <span>เปิดโฟลเดอร์เอกสารใน Drive ↗</span>
+          </a>
+        </div>
+
+        <div id="docsEmptyMsg" class="text-center text-sm text-gray-500 py-8 bg-[#f8f9fa] rounded-xl border border-gray-200" style="display: none;">
+          ไม่พบรายการเอกสารในโฟลเดอร์นี้
+        </div>
+
+        <div id="docsPanel" class="overflow-x-auto rounded-xl border border-gray-200" style="display: none;">
+          <table class="w-full border-collapse text-[15px] min-w-[700px]">
+            <thead>
+              <tr class="bg-[#f8f9fa] text-[#3c4043] font-semibold border-b border-gray-200">
+                <th class="py-3 px-4 text-center w-16">ลำดับ</th>
+                <th class="py-3 px-4 text-left">รายการหลักฐาน / เอกสาร</th>
+                <th class="py-3 px-4 text-center w-24">ประเภท</th>
+                <th class="py-3 px-4 text-left w-32">วันที่บันทึก</th>
+                <th class="py-3 px-4 text-center w-32">สถานะ</th>
+                <th class="py-3 px-4 text-center w-36">เชื่อมโยงเอกสาร</th>
+              </tr>
+            </thead>
+            <tbody id="docsTableBody" class="divide-y divide-gray-200"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 2: แกลเลอรีรูปภาพของโฟลเดอร์ที่เลือก -->
+      <section>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 id="imagesSectionTitle" class="text-base sm:text-lg font-bold text-[#8430ce]">
+            🖼️ ภาพหลักฐาน
+          </h2>
+          <a
+            id="openImgDriveBtn"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#f3e8fd] text-[#8430ce] hover:bg-[#e9d2fd] transition"
+          >
+            <span>เปิดโฟลเดอร์รูปภาพใน Drive ↗</span>
+          </a>
+        </div>
+
+        <div id="imagesEmptyMsg" class="text-center text-sm text-gray-500 py-8 bg-[#f8f9fa] rounded-xl border border-gray-200" style="display: none;">
+          ไม่พบรูปภาพในโฟลเดอร์นี้
+        </div>
+
+        <div id="imagesPanel" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4" style="display: none;"></div>
+      </section>
+
+    </div>
+
+    <!-- Fallback Notice -->
+    <div id="offlineNote" class="mt-5 p-3 rounded-xl bg-[#f8f9fa] border border-gray-200 text-xs text-gray-500" style="display: none;">
+      กำลังแสดงข้อมูลตัวอย่างของโฟลเดอร์ที่เลือก (หากอัปโหลดขึ้นเว็บจริงหรือเปิดสิทธิ์ Web App เป็น <strong>ทุกคน / Anyone</strong> ระบบจะดึงไฟล์จริงจาก Google Drive อัตโนมัติ)
+    </div>
+
+  </div>
+
+  <!-- Lightbox ขยายรูปภาพ -->
+  <div
+    id="lightboxModal"
+    onclick="if(event.target.id==='lightboxModal') closeLightbox()"
+    style="display: none;"
+    class="fixed inset-0 z-50 bg-black/85 flex flex-col items-center justify-center p-4"
+  >
+    <img id="lightboxImg" src="" alt="ภาพขยาย" class="max-w-[90vw] max-h-[78vh] rounded-xl shadow-2xl object-contain">
+    <div class="mt-3 flex items-center gap-3 text-white">
+      <span id="lightboxTitle" class="text-sm font-medium"></span>
+      <a id="lightboxLink" href="#" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-lg bg-[#1a73e8] text-xs font-semibold">
+        เปิดต้นฉบับ ↗
+      </a>
+      <button type="button" onclick="closeLightbox()" class="px-3.5 py-1.5 rounded-lg bg-white/20 text-xs font-semibold cursor-pointer">
+        ปิด (ESC)
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // 1. ลิงก์ Google Apps Script Web App (/exec)
+    const API_URL = 'https://script.google.com/a/macros/nssc.ac.th/s/AKfycby_ynWhzM8Xb6i-U3HE05aMQg4CQ0olVADZC4dsYgo0OJAoGxL7uhl-fIDGhTufPon5/exec';
+
+    // 2. กำหนดค่าเริ่มต้นให้เลือกแสดงเฉพาะ 1 โฟลเดอร์ (เปลี่ยนเลข 0 เป็น 0-10 เพื่อเลือกโฟลเดอร์เริ่มต้นอื่น)
+    const DEFAULT_FOLDER_INDEX = 0;
+
+    // ทะเบียนโฟลเดอร์จากชีต Config
+    const FOLDERS = [
+      { title: 'โครงการสอน (ส22107 & ส23105)', docFolderId: '13V2UE2u6esID1IIuzpOtXdHZ3EXwYt35', imgFolderId: '1XxoflShRBYVxajLiz82T_z4frbFL-Ixp' },
+      { title: 'แผนการจัดการเรียนรู้', docFolderId: '1_8ORYHV6xY_w2gAC5eegmacj1pdUTmGj', imgFolderId: '1VPKGtp3LohlXZ8C6YlTEHQzk7B-8xCtL' },
+      { title: 'นิเทศการสอน (29/30)2', docFolderId: '18x52YTA5lasx03MJUaUd7mjcFmfW9Jr5', imgFolderId: '1xu9jGBqsHJjjVEdsIM8Xb1ChBGRrmQz1' },
+      { title: 'กรอบหลักสูตรและมาตรฐานผู้เรียน', docFolderId: '1iQm8Ek7kM-jf_OqrhQlRyF8dAVmHnLUR', imgFolderId: '1Bd4rMJoJA1vJMNtgY9g3BjdnvLGPdv_2' },
+      { title: 'สื่อการเรียนรู้ ใบงาน', docFolderId: '1wrhUPBs2JumInPysu5AfsaLObt_SYa0-', imgFolderId: '1BAB012TlcAdruQShwbEirPqHyGFwxIyc' },
+      { title: 'คุณลักษณะอันพึง', docFolderId: '1hvQa0FspumtWIeowuZvActafG9m2UJjS', imgFolderId: '1LoQu5Ni8TjvFuv_V89eQYBz_f7D3HdPI' },
+      { title: 'กิจกรรมพัฒนาผู้เรียน', docFolderId: '18ZARlrLds3zPvZ-dJlY0-DSQ6VATy-Fb', imgFolderId: '1s-MOA2WHqtalQPEdmPcZVSUda7KdyS8f' },
+      { title: 'PLC', docFolderId: '1ZApMDAsq67dOOKgIzW6ScnIEcJ7p-3c6', imgFolderId: '1CIozcYn8jJqDFLBV-t_0eXFcbJykLiYZ' },
+      { title: 'วิจัยปฏิบัติการในชั้นเรียน', docFolderId: '1A0HZfrhZjBMQYW0NIGA5I4xfE3iJ57jX', imgFolderId: '15RTQXfPvj1FBSuZb743KebOAnFO_KMMe' },
+      { title: '(PA)', docFolderId: '1eB5zRFsj52fTVgopNtYh67vouP_6n1XY', imgFolderId: '1gLGt4biFdqqB-u_xbCSEmJmfFDaavlwf' },
+      { title: 'T-SAR และคลังเอกสาร', docFolderId: '1bbKUE9udwISX_gdQEicTQedFAIBt7a7n', imgFolderId: '1dKF1eChaLuEDNnakZT6ZF6fhTvkCRPcf' }
+    ];
+
+    let selectedIndex = DEFAULT_FOLDER_INDEX;
+
+    // สร้างตัวเลือกใน Dropdown และโหลดโฟลเดอร์ที่ตั้งค่าไว้
+    function initPage() {
+      const selectEl = document.getElementById('folderSelect');
+      selectEl.innerHTML = FOLDERS.map((item, idx) =>
+        `<option value="${idx}" ${idx === selectedIndex ? 'selected' : ''}>${escapeHtml(item.title)}</option>`
+      ).join('');
+
+      loadSelectedFolder();
+    }
+
+    function onSelectFolder(idx) {
+      selectedIndex = Number(idx);
+      loadSelectedFolder();
+    }
+
+    // โหลดทั้งรายการเอกสารและภาพหลักฐานของ 1 โฟลเดอร์ที่เลือกพร้อมกัน
+    async function loadSelectedFolder() {
+      const folder = FOLDERS[selectedIndex];
+      if (!folder) return;
+
+      const docDriveUrl = `https://drive.google.com/drive/folders/${encodeURIComponent(folder.docFolderId)}`;
+      const imgDriveUrl = `https://drive.google.com/drive/folders/${encodeURIComponent(folder.imgFolderId)}`;
+
+      document.getElementById('folderHeading').innerText = `📁 ${folder.title}`;
+      document.getElementById('openDocDriveBtn').href = docDriveUrl;
+      document.getElementById('openImgDriveBtn').href = imgDriveUrl;
+      document.getElementById('folderContentWrapper').style.display = 'none';
+      document.getElementById('offlineNote').style.display = 'none';
+
+      const statusBox = document.getElementById('statusBox');
+      statusBox.style.display = 'block';
+      statusBox.innerText = `กำลังโหลดรายการเอกสารและภาพหลักฐานใน "${folder.title}"...`;
+
+      try {
+        const [docRes, imgRes] = await Promise.all([
+          fetch(`${API_URL}?mode=docs&folderId=${encodeURIComponent(folder.docFolderId)}`, { cache: 'no-store' }),
+          fetch(`${API_URL}?mode=images&folderId=${encodeURIComponent(folder.imgFolderId)}`, { cache: 'no-store' })
+        ]);
+
+        if (!docRes.ok || !imgRes.ok) throw new Error('HTTP error');
+
+        const docData = await docRes.json();
+        const imgData = await imgRes.json();
+
+        if (docData.error || imgData.error) throw new Error(docData.error || imgData.error);
+
+        renderDocs(docData.files || [], docDriveUrl);
+        renderImages(imgData.files || [], imgDriveUrl);
+
+        statusBox.style.display = 'none';
+        document.getElementById('folderContentWrapper').style.display = 'block';
+      } catch (err) {
+        // ข้อมูลจำลองสำรองเมื่อทดสอบพรีวิวแบบ Offline หรือติดสิทธิ์ CORS
+        document.getElementById('offlineNote').style.display = 'block';
+
+        renderDocs([
+          { name: `เอกสารหลัก_${folder.title}_01.pdf`, type: 'PDF', createdDate: '15 พ.ค. 2569', status: 'บันทึกแล้ว', url: docDriveUrl },
+          { name: `แบบบันทึก_${folder.title}_02.docx`, type: 'เอกสาร (Doc/Word)', createdDate: '16 พ.ค. 2569', status: 'บันทึกแล้ว', url: docDriveUrl }
+        ], docDriveUrl);
+
+        renderImages([
+          { name: `ภาพหลักฐาน_${folder.title}_01.jpg`, thumbnailUrl: `https://placehold.co/800x500/f3e8fd/8430ce?text=${encodeURIComponent(folder.title)}+01`, url: imgDriveUrl },
+          { name: `ภาพหลักฐาน_${folder.title}_02.jpg`, thumbnailUrl: `https://placehold.co/800x500/e8f0fe/1967d2?text=${encodeURIComponent(folder.title)}+02`, url: imgDriveUrl }
+        ], imgDriveUrl);
+
+        statusBox.style.display = 'none';
+        document.getElementById('folderContentWrapper').style.display = 'block';
+      }
+    }
+
+    function renderDocs(files, driveUrl) {
+      const docsEmptyMsg = document.getElementById('docsEmptyMsg');
+      const docsPanel = document.getElementById('docsPanel');
+      document.getElementById('docsSectionTitle').innerText = `📄 รายการเอกสาร (${files.length} รายการ)`;
+
+      if (files.length === 0) {
+        docsPanel.style.display = 'none';
+        docsEmptyMsg.style.display = 'block';
+        return;
+      }
+
+      docsEmptyMsg.style.display = 'none';
+      document.getElementById('docsTableBody').innerHTML = files.map((file, i) => `
+        <tr class="hover:bg-[#f8fbff]">
+          <td class="py-3 px-4 text-center text-gray-600">${i + 1}</td>
+          <td class="py-3 px-4 font-medium text-gray-900">${escapeHtml(file.name)}</td>
+          <td class="py-3 px-4 text-center">
+            <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+              ${escapeHtml(file.type || 'FILE')}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-gray-600">${escapeHtml(file.createdDate || '-')}</td>
+          <td class="py-3 px-4 text-center">
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#e6f4ea] text-[#137333]">
+              ${escapeHtml(file.status || 'บันทึกแล้ว')}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-center">
+            <a href="${escapeAttr(file.url || driveUrl)}" target="_blank" rel="noopener noreferrer"
+              class="inline-block px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1a73e8] text-white hover:bg-[#1557b0]">
+              เปิดไฟล์ ↗
+            </a>
+          </td>
+        </tr>
+      `).join('');
+
+      docsPanel.style.display = 'block';
+    }
+
+    function renderImages(images, driveUrl) {
+      const imagesEmptyMsg = document.getElementById('imagesEmptyMsg');
+      const imagesPanel = document.getElementById('imagesPanel');
+      document.getElementById('imagesSectionTitle').innerText = `🖼️ ภาพหลักฐาน (${images.length} รูป)`;
+
+      if (images.length === 0) {
+        imagesPanel.style.display = 'none';
+        imagesEmptyMsg.style.display = 'block';
+        return;
+      }
+
+      imagesEmptyMsg.style.display = 'none';
+      imagesPanel.innerHTML = images.map(img => `
+        <div
+          onclick="openLightbox('${escapeJs(img.thumbnailUrl || img.url)}', '${escapeJs(img.name)}', '${escapeJs(img.url || driveUrl)}')"
+          class="rounded-xl border border-gray-200 overflow-hidden bg-white cursor-pointer hover:shadow-md transition"
+        >
+          <img src="${escapeAttr(img.thumbnailUrl || img.url)}" alt="${escapeHtml(img.name)}" loading="lazy" class="w-full h-44 object-cover">
+          <div class="p-3 text-sm font-medium text-gray-800 truncate" title="${escapeHtml(img.name)}">
+            ${escapeHtml(img.name)}
+          </div>
+        </div>
+      `).join('');
+
+      imagesPanel.style.display = 'grid';
+    }
+
+    function openLightbox(imgUrl, title, link) {
+      document.getElementById('lightboxImg').src = imgUrl;
+      document.getElementById('lightboxTitle').innerText = title;
+      document.getElementById('lightboxLink').href = link;
+      document.getElementById('lightboxModal').style.display = 'flex';
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightboxModal').style.display = 'none';
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeLightbox();
+    });
+
+    function escapeHtml(val) {
+      return String(val).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(val) {
+      const trimmed = String(val).trim();
+      return /^(https?:\/\/)/i.test(trimmed) ? escapeHtml(trimmed) : '#';
+    }
+
+    function escapeJs(val) {
+      return String(val).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    initPage();
+  </script>
+</body>
+</html>
